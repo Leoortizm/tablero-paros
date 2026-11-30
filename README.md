@@ -5,7 +5,7 @@ Tablero web para ver, día a día, los paros de líneas de producción de embote
 Todo se procesa en el navegador: los Excel no se suben a ningún servidor.
 
 ## Qué muestra
-- **Tarjetas por línea:** disponibilidad, horas de paro, eventos, duración media del paro (MTTR) y tiempo medio entre paros (MTBF), frente al periodo anterior del mismo largo.
+- **Tarjetas por línea:** disponibilidad, horas de paro, eventos, duración media del paro (MTTR), tiempo medio entre paros (MTBF), downtime y MTBF electromecánicos, frente al periodo anterior del mismo largo.
 - **Lo importante:** cuántos equipos concentran el paro, el mayor contribuyente, las causas que requieren atención y el paro más largo. El botón *Copiar resumen* deja el texto listo para la reunión diaria.
 - **Prioridades:** Pareto por equipo (al tocar un equipo se ven sus causas y se filtra el resto), paros más largos del periodo y la tabla "En qué enfocarse" con el estado de cada causa (Nuevo, Empeora, Persiste, Intermitente, Mejora, Resuelto), filtro por estado y descarga en CSV.
 - **Tendencia:** horas de paro por día, semana o mes y mapa de calor equipo × día.
@@ -47,6 +47,7 @@ Hoja `Data` con el encabezado en la fila 3 y las columnas `Asset`, `Logical Date
 ## Definiciones
 - Paro interno = Paradas Electromecánicas + Paradas Operacionales.
 - Disponibilidad = Uptime / (Uptime + paro de los tipos elegidos).
+- Downtime = paro electromecánico / (paro electromecánico + Uptime). MTBF electromecánico (min) = Uptime / eventos electromecánicos. Ambos usan solo las paradas electromecánicas, sin importar el filtro de tipo.
 - Evento = fila de paro registrada en Atlas. MTTR = minutos de paro / eventos. MTBF = horas de Uptime / eventos.
 - Paro largo = filas seguidas del mismo componente y tipo que suman 30 min o más.
 - Al cargar un reporte, las fechas que trae reemplazan a las guardadas y el resto se conserva.

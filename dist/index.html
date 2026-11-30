@@ -119,7 +119,7 @@
   .kp-line[aria-pressed="true"] .nm { color: var(--ink); font-weight: 600; }
   .kp-line .v { font-size: 30px; line-height: 36px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .kp-line .s { font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .kp-det { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kp-det { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .kp-det > div { padding: 14px 20px 16px; border-right: 1px solid var(--line); display: grid; gap: 2px; align-content: start; min-width: 0; }
   .kp-det > div:last-child { border-right: 0; }
   .kp-det .k { font-size: 13px; color: var(--muted); }
@@ -580,6 +580,18 @@ const Core = (() => {
     return { reg, mttr: reg ? (w.sel * 60) / reg : null, mtbf: reg ? w.up / reg : null };
   }
 
+  /* Downtime y MTBF de la meta de mantenimiento: solo paradas electromecánicas, sin importar el filtro de tipo.
+     Downtime = paro electromecánico / (paro electromecánico + Uptime); MTBF (min) = Uptime / eventos electromecánicos */
+  function downtime(agg, s, e) {
+    let up = 0, em = 0, reg = 0;
+    for (let x = dnum(s); x <= dnum(e); x++) {
+      const d = agg.days[dstr(x)];
+      if (d) { up += d.up; em += d.em; }
+    }
+    for (const it of agg.items) if (it.t === 'em' && it.f >= s && it.f <= e) reg += it.reg;
+    return { dt: up + em > 0 ? em / (em + up) : null, mtbf: reg ? up / reg : null, reg, em, up };
+  }
+
   /* los umbrales en horas se escalan con el largo del periodo (base: 7 días) */
   function estado(h, hp, dias, n) {
     const k = Math.max(1, n / 7);
@@ -669,7 +681,7 @@ const Core = (() => {
     return { buckets: bs, rows: [...m.values()].sort((a, b) => b.tot - a.tot).slice(0, rowsMax) };
   }
 
-  return { pareto, reliability, classify, sheetRows, aggregateRows, mergeLine, sumRange, prevRange, itemsIn, largosIn, compare, dayDetail, buckets, series, heat, estado, addDays, dnum, dstr, span };
+  return { pareto, reliability, downtime, classify, sheetRows, aggregateRows, mergeLine, sumRange, prevRange, itemsIn, largosIn, compare, dayDetail, buckets, series, heat, estado, addDays, dnum, dstr, span };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -1000,15 +1012,18 @@ if (typeof module !== 'undefined') module.exports = Core;
       const w = Core.sumRange(a, ui.s, ui.e, ui.ty), p = Core.sumRange(a, pr.s, pr.e, ui.ty);
       const noPrev = pr.e < a.desde;
       if (!noPrev) anyPrev = true;
+      const dm = Core.downtime(a, ui.s, ui.e);
       lines.append(el('button', { type: 'button', class: 'kp-line', style: '--lc:' + lineColor(name), 'aria-pressed': String(name === ui.line), onclick: () => setLine(name) },
         el('span', { class: 'nm' }, dot(name), name),
         el('span', { class: 'v', text: w.disp == null ? '—' : fP(w.disp) }),
-        el('span', { class: 's' }, fH(w.sel) + ' de paro', noPrev || w.disp == null || p.disp == null ? null : [' · ', deltaEl((w.disp - p.disp) * 100, true, ' pts', 1)])));
+        el('span', { class: 's' }, fH(w.sel) + ' de paro', noPrev || w.disp == null || p.disp == null ? null : [' · ', deltaEl((w.disp - p.disp) * 100, true, ' pts', 1)]),
+        el('span', { class: 's' }, 'Downtime ' + (dm.dt == null ? '—' : fP(dm.dt)) + ' · MTBF ' + (dm.mtbf == null ? '—' : nf1.format(dm.mtbf) + ' min'))));
     }
     host.append(lines);
     const a = store.lines[ui.line];
     const w = Core.sumRange(a, ui.s, ui.e, ui.ty), p = Core.sumRange(a, pr.s, pr.e, ui.ty);
     const r = Core.reliability(a, ui.s, ui.e, ui.ty), rp = Core.reliability(a, pr.s, pr.e, ui.ty);
+    const dm = Core.downtime(a, ui.s, ui.e), dmp = Core.downtime(a, pr.s, pr.e);
     const largos = Core.largosIn(a, ui.s, ui.e, ui.ty).length, largosP = Core.largosIn(a, pr.s, pr.e, ui.ty).length;
     const noPrev = pr.e < a.desde;
     const cell = (k, v, d) => el('div', {}, el('span', { class: 'k', text: k }), el('span', { class: 'v' }, v), noPrev ? null : el('span', { class: 'd' }, d || '—'));
@@ -1018,7 +1033,9 @@ if (typeof module !== 'undefined') module.exports = Core;
       cell('Eventos', nf0.format(r.reg), deltaEl(r.reg - rp.reg, false, '', 0)),
       cell('Paros de 30 min o más', nf0.format(largos), deltaEl(largos - largosP, false, '', 0)),
       cell('Duración media (MTTR)', r.mttr == null ? '—' : unit(fDur(r.mttr)), r.mttr != null && rp.mttr != null ? deltaEl(r.mttr - rp.mttr, false, ' min', 0) : null),
-      cell('Tiempo entre paros (MTBF)', r.mtbf == null ? '—' : unit(fH(r.mtbf)), r.mtbf != null && rp.mtbf != null ? deltaEl(r.mtbf - rp.mtbf, true, ' h', 1) : null)));
+      cell('Tiempo entre paros (MTBF)', r.mtbf == null ? '—' : unit(fH(r.mtbf)), r.mtbf != null && rp.mtbf != null ? deltaEl(r.mtbf - rp.mtbf, true, ' h', 1) : null),
+      cell('Downtime electromecánico', dm.dt == null ? '—' : fP(dm.dt), dm.dt != null && dmp.dt != null ? deltaEl((dm.dt - dmp.dt) * 100, false, ' pts', 1) : null),
+      cell('MTBF electromecánico', dm.mtbf == null ? '—' : unit(nf1.format(dm.mtbf) + ' min'), dm.mtbf != null && dmp.mtbf != null ? deltaEl(dm.mtbf - dmp.mtbf, true, ' min', 1) : null)));
     $('kp-cap').textContent = 'La cifra grande es la ' + dispLabel().toLowerCase() + ' de cada línea en el periodo. ' +
       (anyPrev ? 'Los cambios comparan con los ' + n + (n === 1 ? ' día previo' : ' días previos') + ' (' + rangeText(pr.s, pr.e) + ').' : 'Aún no hay un periodo previo cargado para comparar.');
   }
@@ -1053,10 +1070,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function summaryText() {
     const f = focusData(), a = f.a;
-    const w = Core.sumRange(a, ui.s, ui.e, ui.ty), r = Core.reliability(a, ui.s, ui.e, ui.ty);
+    const w = Core.sumRange(a, ui.s, ui.e, ui.ty), r = Core.reliability(a, ui.s, ui.e, ui.ty), dm = Core.downtime(a, ui.s, ui.e);
     const L = [];
     L.push('Paros ' + ui.line + ' · ' + rangeText(ui.s, ui.e) + ' (' + tyText() + ')');
     L.push(dispLabel() + ': ' + (w.disp == null ? '—' : fP(w.disp)) + ' · Paro: ' + fH(w.sel) + ' · Eventos: ' + nf0.format(r.reg) + (r.mttr == null ? '' : ' · MTTR: ' + fDur(r.mttr)) + (r.mtbf == null ? '' : ' · MTBF: ' + fH(r.mtbf)));
+    L.push('Downtime electromecánico: ' + (dm.dt == null ? '—' : fP(dm.dt)) + ' · MTBF electromecánico: ' + (dm.mtbf == null ? '—' : nf1.format(dm.mtbf) + ' min'));
     if (f.par.rows.length) {
       L.push('', 'Equipos con más paro:');
       f.par.rows.slice(0, 5).forEach((x, i) => L.push((i + 1) + '. ' + x.k + ': ' + fH(x.h) + ' (' + nf0.format(x.pct * 100) + '%, ' + ev(x.reg) + ')'));

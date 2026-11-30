@@ -115,7 +115,7 @@
   .kp-line[aria-pressed="true"] .nm { color: var(--ink); font-weight: 600; }
   .kp-line .v { font-size: 30px; line-height: 36px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .kp-line .s { font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .kp-det { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kp-det { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .kp-det > div { padding: 14px 20px 16px; border-right: 1px solid var(--line); display: grid; gap: 2px; align-content: start; min-width: 0; }
   .kp-det > div:last-child { border-right: 0; }
   .kp-det .k { font-size: 13px; color: var(--muted); }

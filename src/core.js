@@ -223,6 +223,18 @@ const Core = (() => {
     return { reg, mttr: reg ? (w.sel * 60) / reg : null, mtbf: reg ? w.up / reg : null };
   }
 
+  /* Downtime y MTBF de la meta de mantenimiento: solo paradas electromecánicas, sin importar el filtro de tipo.
+     Downtime = paro electromecánico / (paro electromecánico + Uptime); MTBF (min) = Uptime / eventos electromecánicos */
+  function downtime(agg, s, e) {
+    let up = 0, em = 0, reg = 0;
+    for (let x = dnum(s); x <= dnum(e); x++) {
+      const d = agg.days[dstr(x)];
+      if (d) { up += d.up; em += d.em; }
+    }
+    for (const it of agg.items) if (it.t === 'em' && it.f >= s && it.f <= e) reg += it.reg;
+    return { dt: up + em > 0 ? em / (em + up) : null, mtbf: reg ? up / reg : null, reg, em, up };
+  }
+
   /* los umbrales en horas se escalan con el largo del periodo (base: 7 días) */
   function estado(h, hp, dias, n) {
     const k = Math.max(1, n / 7);
@@ -312,6 +324,6 @@ const Core = (() => {
     return { buckets: bs, rows: [...m.values()].sort((a, b) => b.tot - a.tot).slice(0, rowsMax) };
   }
 
-  return { pareto, reliability, classify, sheetRows, aggregateRows, mergeLine, sumRange, prevRange, itemsIn, largosIn, compare, dayDetail, buckets, series, heat, estado, addDays, dnum, dstr, span };
+  return { pareto, reliability, downtime, classify, sheetRows, aggregateRows, mergeLine, sumRange, prevRange, itemsIn, largosIn, compare, dayDetail, buckets, series, heat, estado, addDays, dnum, dstr, span };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
